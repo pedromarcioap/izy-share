@@ -32,14 +32,17 @@ document.addEventListener('mouseup', () => {
     modal.style.left = `${window.scrollX + rect.left}px`;
     modal.style.zIndex = 10000;
 
-    // Add content to the modal
-    modal.innerHTML = `
-        <button data-platform="twitter">X</button>
-        <button data-platform="facebook">FB</button>
-        <button data-platform="linkedin">LI</button>
-        <button data-platform="reddit">Reddit</button>
-        <button data-platform="whatsapp">WhatsApp</button>
-    `;
+    // Request platforms and create buttons
+    chrome.runtime.sendMessage({ action: 'getPlatforms' }, (response) => {
+        const SHARE_PLATFORMS = response.platforms;
+
+        for (const [id, platform] of Object.entries(SHARE_PLATFORMS)) {
+            const button = document.createElement('button');
+            button.textContent = platform.name;
+            button.dataset.platform = id;
+            modal.appendChild(button);
+        }
+    });
 
     document.body.appendChild(modal);
 

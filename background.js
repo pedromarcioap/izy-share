@@ -11,7 +11,7 @@ const SHARE_PLATFORMS = {
   },
   linkedin: {
     name: "LinkedIn",
-    url: "https://www.linkedin.com/shareArticle?mini=true&url={url}&title={title}&summary={text}",
+    url: "https://www.linkedin.com/sharing/share-offsite/?url={url}&summary={text}",
   },
   reddit: {
     name: "Reddit",
@@ -21,23 +21,44 @@ const SHARE_PLATFORMS = {
     name: "WhatsApp",
     url: "https://api.whatsapp.com/send?text={text}%20{url}",
   },
+  substack: {
+    name: "Substack",
+    url: "https://substack.com/share?url={url}&text={text}",
+  },
 };
 
 chrome.runtime.onInstalled.addListener(() => {
-  const parentMenuId = "sharehub-parent";
-
+  // Menu for sharing selected text
+  const selectionMenuId = "sharehub-selection";
   chrome.contextMenus.create({
-    id: parentMenuId,
+    id: selectionMenuId,
     title: "Share selection via ShareHub",
     contexts: ["selection"],
   });
 
   for (const [id, platform] of Object.entries(SHARE_PLATFORMS)) {
     chrome.contextMenus.create({
-      id: `sharehub-${id}`,
-      parentId: parentMenuId,
+      id: `sharehub-selection-${id}`,
+      parentId: selectionMenuId,
       title: platform.name,
       contexts: ["selection"],
+    });
+  }
+
+  // Menu for sharing the whole page
+  const pageMenuId = "sharehub-page";
+  chrome.contextMenus.create({
+    id: pageMenuId,
+    title: "Share page via ShareHub",
+    contexts: ["page"],
+  });
+
+  for (const [id, platform] of Object.entries(SHARE_PLATFORMS)) {
+    chrome.contextMenus.create({
+      id: `sharehub-page-${id}`,
+      parentId: pageMenuId,
+      title: platform.name,
+      contexts: ["page"],
     });
   }
 });
@@ -55,20 +76,32 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
             chrome.tabs.create({ url: shareUrl });
         }
+    } else if (request.action === 'getPlatforms') {
+        sendResponse({ platforms: SHARE_PLATFORMS });
     }
+    return true; // Indicates that the response is sent asynchronously
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  const platformId = info.menuItemId.replace("sharehub-", "");
+  let platformId;
+  let textToShare;
+
+  if (info.menuItemId.startsWith("sharehub-selection-")) {
+    platformId = info.menuItemId.replace("sharehub-selection-", "");
+    textToShare = info.selectionText;
+  } else if (info.menuItemId.startsWith("sharehub-page-")) {
+    platformId = info.menuItemId.replace("sharehub-page-", "");
+    textToShare = tab.title;
+  }
+
   const platform = SHARE_PLATFORMS[platformId];
 
   if (platform) {
-    const selectedText = info.selectionText;
     const pageUrl = tab.url;
     const pageTitle = tab.title;
 
     const shareUrl = platform.url
-      .replace("{text}", encodeURIComponent(selectedText))
+      .replace("{text}", encodeURIComponent(textToShare))
       .replace("{url}", encodeURIComponent(pageUrl))
       .replace("{title}", encodeURIComponent(pageTitle));
 
